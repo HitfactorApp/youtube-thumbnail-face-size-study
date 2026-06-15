@@ -194,7 +194,7 @@ At this scale everything is statistically significant, so the threshold is the s
   "Present but trivial" = real but under ±10% per doubling. "Inconclusive" = ±10% sits inside the
   interval.
 - **±10% is per doubling, a rate.** A typical channel's faced videos span ~2 doublings of area, so
-  ±10% per doubling implies a ~±20–25% swing across a channel's full size range. The report spells
+  ±10% per doubling implies a ~±20 to 25% swing across a channel's full size range. The report spells
   out the unit so the rate is not mistaken for a one-step contrast.
 - **Monotonicity veto.** A single slope can read +10% while a quartile-bin curve hides an inverted-U
   (mediums win, both extremes lose), which can leave a net slope of either sign. The veto fires if

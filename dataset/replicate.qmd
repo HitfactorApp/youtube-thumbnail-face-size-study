@@ -1,0 +1,234 @@
+---
+title: "Replicate: Does a Bigger Face on the Thumbnail Get More Views?"
+subtitle: "A self-contained reproduction of the study's headline from the public de-identified dataset"
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 2
+    code-fold: false
+    fig-width: 7
+    fig-height: 4
+    embed-resources: true
+execute:
+  echo: true
+  warning: false
+---
+
+## What this notebook is
+
+This notebook reproduces the published headline of the study **"Does a Bigger Face on the
+Thumbnail Get More Views?"** using nothing but the public de-identified dataset shipped beside
+it (`thumbnail_face_size_vpd_deidentified.csv`) and three standard Python libraries. There are
+**no proprietary inputs**: no raw YouTube data, no real video or channel identifiers, no
+face-detection model, no database. The face-size measurement (`largest_face_area_pct`) is a
+*given column* in the released file. this notebook consumes it, it does not recompute it.
+
+**What it proves, and what it does not.** It re-derives our *statistics*: a replicator can
+re-run the within-channel dose slope, the channel clustering, and the bootstrap, and catch a
+coding or specification error. It does **not** let anyone re-verify the underlying face
+measurements or view counts, because the raw thumbnails and identifiers are not in the dataset
+by design (YouTube's API terms forbid republishing them). This is **methods reproduction, not
+measurement verification**: the measurement is defended by the detector-validation step
+described in the methodology, not by this file.
+
+The headline you should reproduce: **among videos that already have a face, within a channel
+and holding age constant, face size has no practically meaningful relationship to views**:
+about **-0.6% per doubling of face area** on the held-out set, a precise null bounded well
+under the +-10% practical bar.
+
+## Setup
+
+```{python}
+from pathlib import Path
+import numpy as np
+import pandas as pd
+
+CSV = Path("thumbnail_face_size_vpd_deidentified.csv")
+df = pd.read_csv(CSV)
+
+# Locked parameters (identical to the pre-registration; see methodology.md).
+VIEW_FLOOR = 10              # rows below this were already excluded when the file was built
+MIN_AGE_DAYS = 90           # ditto
+T_PRIMARY = 2.0             # "a face" = largest box >= 2% of the thumbnail
+T_FLOOR_FORK = 4.0         # floor-sensitivity fork
+MIN_FACED_PER_CHANNEL = 5  # a channel needs >=5 faced videos to enter the slope
+BOOTSTRAP_N = 10_000
+SEED = 0
+
+print(f"faced rows: {len(df):,}   channels: {df.channel_hash.nunique():,}")
+df.head(3)
+```
+
+The released file already carries only faced, analysis-eligible rows (the face floor, view
+floor, and 90-day minimum age were applied when it was built), so no further row filtering is
+needed beyond the estimand restriction below.
+
+## The estimator
+
+The headline is a **channel fixed-effects regression of `log(views)` on `log(largest_face_area_pct)`
+plus `log(age)`**, fit on faced videos from channels with at least five faced videos that vary
+in face size, with a confidence interval from a **whole-channel bootstrap** (resample channels,
+never videos).
+
+Three pieces:
+
+1. **Estimand restriction.** A within-channel size slope only exists for channels whose faced
+   videos vary in size. We require at least five faced videos per channel (so two
+   near-identical videos cannot inject a high-leverage noise slope) and within-channel
+   variation in `log(area)`. This defines who the number describes: face-using channels, not
+   all of YouTube.
+2. **Channel fixed effects + age control.** We subtract each channel's own mean from every
+   column (the within-transform / demeaning). That absorbs every stable channel trait (size,
+   niche, era), so we compare a channel only to itself. We add `log(age)` because the whole
+   dataset was measured on a single clock, so a video's age is really *when we captured its
+   views*; controlling it removes that timing artifact. (Regressing `log(views)` on
+   `log(area) + log(age)` gives the identical area coefficient as regressing
+   `log(views_per_day)` on the same: views-per-day only shifts the age coefficient by one.)
+3. **Whole-channel bootstrap.** Videos in a channel are not independent, so the resampling
+   unit is the channel. We draw channels with replacement, re-demean within each draw, refit,
+   and repeat. The headline is the % change in views per *doubling* of face area.
+
+```{python}
+def estimand_mask(frame):
+    """Channels with >=5 faced videos AND within-channel variation in log(area)."""
+    ch = frame["channel_hash"].to_numpy()
+    la = np.log(frame["largest_face_area_pct"].to_numpy(dtype=float))
+    uniq, inv = np.unique(ch, return_inverse=True)
+    counts = np.bincount(inv)
+    sx = np.bincount(inv, weights=la)
+    sx2 = np.bincount(inv, weights=la * la)
+    n = counts.astype(float)
+    var = sx2 / n - (sx / n) ** 2
+    keep_ch = (counts >= MIN_FACED_PER_CHANNEL) & (var > 1e-12)
+    return keep_ch[inv]
+
+
+def within_demean(x, inv):
+    means = np.bincount(inv, weights=x) / np.bincount(inv)
+    return x - means[inv]
+
+
+def slope(ly, lx, la, inv):
+    """Within-channel partial slope of log(views) on log(area), age-controlled."""
+    X = np.column_stack([within_demean(lx, inv), within_demean(la, inv)])
+    beta, *_ = np.linalg.lstsq(X, within_demean(ly, inv), rcond=None)
+    return beta[0]
+
+
+def headline(frame, T=T_PRIMARY, n_boot=BOOTSTRAP_N, seed=SEED):
+    """Return (pct_per_doubling, ci_lo, ci_hi, n_channels, n_videos)."""
+    f = frame[frame["largest_face_area_pct"] >= T]
+    f = f.loc[estimand_mask(f)]
+    ly = np.log(f["views"].to_numpy(dtype=float))
+    lx = np.log(f["largest_face_area_pct"].to_numpy(dtype=float))
+    la = np.log(f["age_days"].to_numpy(dtype=float))
+    ch = f["channel_hash"].to_numpy()
+    uniq, inv = np.unique(ch, return_inverse=True)
+
+    b = slope(ly, lx, la, inv)
+
+    k = len(uniq)
+    order = np.argsort(inv, kind="stable")
+    bounds = np.searchsorted(inv[order], np.arange(k + 1))
+    ch_rows = [order[bounds[i]:bounds[i + 1]] for i in range(k)]
+    rng = np.random.default_rng(seed)
+    boots = np.empty(n_boot)
+    for j in range(n_boot):
+        pick = rng.integers(0, k, k)
+        idx = np.concatenate([ch_rows[p] for p in pick])
+        # synthetic channel ids so a channel drawn twice stays two clusters
+        binv = np.repeat(np.arange(k), [len(ch_rows[p]) for p in pick])
+        boots[j] = slope(ly[idx], lx[idx], la[idx], binv)
+
+    per_doubling = lambda c: 100.0 * (2.0 ** c - 1.0)
+    return (per_doubling(b), per_doubling(np.percentile(boots, 2.5)),
+            per_doubling(np.percentile(boots, 97.5)), len(uniq), len(f))
+```
+
+## Headline (the held-out result)
+
+The published headline comes from the held-out 20% of channels (`holdout == 1`), the slice the
+analysis never used while choosing the specification. The exploration set (`holdout == 0`) is
+the confirming companion.
+
+```{python}
+hold = df[df["holdout"] == 1]
+expl = df[df["holdout"] == 0]
+
+for name, frame in [("HOLDOUT (headline)", hold), ("exploration", expl)]:
+    eff, lo, hi, nch, nv = headline(frame)
+    print(f"{name:20}  views per doubling of face area: {eff:+.1f}%  "
+          f"(95% {lo:+.1f}..{hi:+.1f})   n_channels={nch:,}  n_videos={nv:,}")
+```
+
+You should see the holdout land near **-0.6% per doubling (95% CI roughly -3.3 to +2.1)** and
+the exploration set near **-0.2%**. Both intervals sit entirely inside +-10%, so this is a
+precise null: the data bound any within-channel size effect well under the practical bar. The
+agreement between a sealed holdout and the exploration set is the evidence against an over-fit
+specification.
+
+## It is not an artifact of the face-size floor
+
+"A face" is defined as a detection whose box is at least 2% of the thumbnail. If that cutoff
+drove the result, the slope would move when the floor is raised. It does not: at a 4% floor the
+slope is still a bounded null.
+
+```{python}
+for T in (T_PRIMARY, T_FLOOR_FORK):
+    eff, lo, hi, nch, nv = headline(hold, T=T)
+    print(f"floor T={T:>4}%   {eff:+.1f}% per doubling  (95% {lo:+.1f}..{hi:+.1f})   "
+          f"n_channels={nch:,}")
+```
+
+## It is not a disguised face-count effect
+
+Restricting to single-face thumbnails removes face count as a variable. The slope stays a
+bounded null.
+
+```{python}
+single = hold[hold["n_faces"] == 1]
+eff, lo, hi, nch, nv = headline(single)
+print(f"single-face   {eff:+.1f}% per doubling  (95% {lo:+.1f}..{hi:+.1f})   n_channels={nch:,}")
+```
+
+## The size-quartile curve is flat
+
+Splitting faced videos into within-channel size quartiles (after removing channel and age), the
+mean residual log-views are flat across the size range: no quartile stands apart from the
+others. A flat curve and a near-zero slope are the same finding shown two ways.
+
+```{python}
+import matplotlib.pyplot as plt
+
+f = hold[hold["largest_face_area_pct"] >= T_PRIMARY]
+f = f.loc[estimand_mask(f)]
+ch = f["channel_hash"].to_numpy()
+uniq, inv = np.unique(ch, return_inverse=True)
+ly = within_demean(np.log(f["views"].to_numpy(float)), inv)
+la = within_demean(np.log(f["age_days"].to_numpy(float)), inv)
+lx = within_demean(np.log(f["largest_face_area_pct"].to_numpy(float)), inv)
+# remove the age component, then bin on within-channel log-area
+coef = np.linalg.lstsq(la.reshape(-1, 1), ly, rcond=None)[0][0]
+yres = ly - coef * la
+edges = np.quantile(lx, np.linspace(0, 1, 5)); edges[0] -= 1e-9
+binid = np.clip(np.digitize(lx, edges[1:-1]), 0, 3)
+means = [yres[binid == b].mean() for b in range(4)]
+
+fig, ax = plt.subplots()
+ax.plot(range(1, 5), means, "o-", color="#2b6cb0")
+ax.axhline(0, color="#999", lw=1)
+ax.set_xlabel("Within-channel face-size quartile (1 = smallest)")
+ax.set_ylabel("Mean residual log(views)")
+ax.set_title("Views are flat across face-size quartiles")
+plt.show()
+print("bin means (residual log-views):", [round(m, 4) for m in means])
+```
+
+## What you have reproduced
+
+A precise null: within a channel and holding age constant, a bigger face on the thumbnail is
+associated with no practically meaningful change in views, and the flatness holds across the
+size range, under a stricter face floor, and with face count removed. The published report and
+methodology give the full context, the conditional-estimand caveat, and the detector-validation
+step that this notebook does not cover.

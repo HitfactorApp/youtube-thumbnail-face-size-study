@@ -12,8 +12,9 @@ The cohort is English-language business/creator-economy YouTube channels with â‰
 (public + organic + long-form, published 90 days to 5 years ago, â‰¥10 views), held in the study's
 frozen data store. A face-detection model runs over the thumbnails; the predictor is the largest
 detected face's bounding-box area as a percent of the frame, restricted to videos clearing the
-`T = 2.0%` face floor. The detector is validated against a hand-labeled sample (presence/count recall
-plus a size-specific box-area gate) before any size-vs-views number is computed.
+`T = 2.0%` face floor. Before any size-vs-views number, the detector's boxes were spot-checked for
+size consistency across the size range (the detector itself was validated for presence in the
+face-presence study).
 
 ## Headline spec (locked in the pre-reg)
 
@@ -22,9 +23,19 @@ Within-channel (channel fixed effects), age-controlled slope of `log(views)` on
 area**, with a whole-channel bootstrap interval, computed on the holdout once.
 
 See [`design-spec.md`](./design-spec.md) and [`preregistration.md`](./preregistration.md). The
-pre-reg is tagged (`002-v0-preregistration`) before any size-vs-views query runs.
+pre-reg was tagged (`002-v0-preregistration`) before any size-vs-views query ran.
+
+## Result
+
+**A precise null: about -0.6% change in views per doubling of face area (95% CI -3.3% to +2.1%),
+held-out.** Among videos that already have a face, within a channel and holding age constant, a
+bigger face has no practically meaningful relationship to views. The interval sits entirely inside
+the +-10% practical bar, so this is a precise null, not an absence of data.
+
+Read the [`report.md`](./report.md), the [`methodology.md`](./methodology.md), and reproduce the
+headline yourself from the public dataset with [`dataset/replicate.qmd`](./dataset/replicate.qmd).
 
 ## Status
 
-Pre-registration drafted. Analysis code and outcome runs are not written yet; they come after the
-pre-reg tag, per the labs protocol.
+Published. Pre-registration tagged `002-v0-preregistration`; the headline was read once off the
+sealed holdout, per the labs protocol.

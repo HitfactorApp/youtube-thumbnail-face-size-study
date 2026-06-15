@@ -133,7 +133,7 @@ are sub-floor view drops and the non-faced / Shorts exclusions defined by the co
   real but under ±10% per doubling. "Inconclusive" = ±10% falls inside the interval (a power failure,
   reported as inconclusive, never as a null and never as "make the face big" support).
 - **±10% is per doubling, a rate.** A typical channel's faced videos span ~2 doublings of area, so
-  ±10% per doubling implies a ~±20–25% swing across a channel's full range. The report spells out the
+  ±10% per doubling implies a ~±20 to 25% swing across a channel's full range. The report spells out the
   unit.
 - **Monotonicity veto:** the headline is reported as "shape, see the curve" if EITHER the quartile-bin
   curve contradicts the single-slope sign, OR the curve has an interior turning point (an interior
@@ -241,3 +241,28 @@ direction of change is to tighten and disclose.
    reported where observable).
 7. **`ln(age)` doubles as the publish-era axis** under the single clock, so the publish-year fork is
    labeled corroboration rather than an independent check.
+
+**2026-06-15. `verdict()` corrected to the registered three-state rule (code-correctness, not a
+re-spec).** The decision-rule code returned "inconclusive" whenever the CI included 0. The registered
+rule (§Practical-significance) defines inconclusive narrowly as "±10% sits inside the interval" (a
+wide-interval power failure), not "includes 0". A tight interval around 0 that lies entirely within
+±10% is a precise null, the design succeeding, and is now reported as such, kept rigidly distinct from
+inconclusive per the publish gate. No number changes; only the verdict label. Fixed before the holdout
+read so the one-shot output carries the correct verdict.
+
+**2026-06-15. Size-gate escalation rule pre-committed.** The visual spot-check (above) suffices for a
+null, trivial, or inconclusive holdout. If the holdout comes back PRESENT & MEANINGFUL (CI excludes 0
+and the point reaches ±10% per doubling), the size gate becomes load-bearing for a positive claim, and
+publication then additionally requires the numeric box-error bound from the registered check (a)
+(hand-drawn box areas, `|b| ≤ 0.05`). Committed now, before the holdout read, so it cannot be a
+post-hoc dodge either way.
+
+**2026-06-15. Detector size gate satisfied by inspection, not the registered regression.** Check (a)
+specified a `log(box_area) − log(human_area)` regression on `log(human_area)` against `|b| ≤ 0.05`.
+That needs a human-drawn box area per face, which was never collected (the prior study's size
+calibration holds keep/skip judgments and detector boxes only). We will not rebuild the detector under
+any outcome, and hand-drawn boxes carry their own scale-dependent noise, so the regression-with-bound
+was replaced by a stratified visual spot-check of 50 detector boxes across the size range (14 large,
+12 each medium/small/tiny). Verdict: 50/50 boxes track the faces with no size-dependent looseness;
+gate PASS. This is narrower than the registered check (no numeric slope, no size-stratified recall) and
+is logged as such in `validation-log.md`. No outcome data was touched.

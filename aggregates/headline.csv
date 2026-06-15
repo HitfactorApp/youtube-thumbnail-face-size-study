@@ -1,0 +1,5 @@
+analysis,side,n_channels,n_videos,pct_per_doubling,ci_lo,ci_hi
+headline (all-faced),holdout,2192,67580,-0.63,-3.33,2.08
+headline (all-faced),exploration,8563,263471,-0.19,-1.52,1.2
+single-face confirmatory,holdout,2047,56166,0.18,-2.11,2.7
+floor fork T=4%,holdout,1459,37004,0.3,-3.43,4.15
