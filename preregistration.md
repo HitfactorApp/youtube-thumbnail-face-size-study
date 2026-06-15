@@ -23,22 +23,29 @@ detector: a views-correlated box-area error, and the dose-specific one, a size-d
 error (boxes systematically looser on big faces than small). Both are addressed by the detector gate
 below.
 
-## Sample conditioning (selection, not a clean subset)
+## Sample conditioning (a collider, reported conditionally)
 
 The sample is the faced subset: videos a creator chose to put a face on (largest-face area ≥
-T = 2.0%). Face presence is itself associated with the outcome (the prior presence study found a
-small decline), so conditioning on it is selection: the within-faced size slope partly reflects that
-selection, and the estimand is interpreted strictly within the self-selected faced population.
+T = 2.0%). We report the slope strictly as that ("among faced videos..."), which is honest on its own
+terms. The reason we do not promote it to "enlarging a face helps" is a collider: keeping only faced
+videos conditions on a common effect of the creator's packaging decision and the video's unobserved
+quality, which can induce a size↔quality correlation inside the faced subset that is not there in the
+full population. The within-faced size slope can carry a piece of that.
 
-Two consequences, fixed here:
+The leak scales with how strongly the face decision ties to the outcome, which the prior presence
+study bounds at roughly 6%. A weak decision-to-outcome link induces only a weak size-to-quality
+correlation, so we expect the leak to be small but cannot put an exact number on it. That magnitude
+bound, not a fork, is the defense.
+
+Consequences, fixed here:
 
 - **The estimand is conditional.** "Among videos a creator chose to put a face on, does a bigger
   face relate to more views", NOT "does enlarging a face help," and NOT informative about the
   no-face → face margin.
-- **Floor-sensitivity fork:** re-run the headline at T = 4%. The videos nearest the 2% floor are
-  where the faced/non-faced boundary is blurriest and selection most plausibly bites; raising the
-  floor drops them. A stable slope across 2% and 4% defuses the worry; a moving slope means the
-  result is mostly a floor artifact, reported as such.
+- **Floor-sensitivity fork (guards the floor, not the collider):** re-run the headline at T = 4%. The
+  videos nearest the 2% floor are where measurement is shakiest; raising the floor drops them. A
+  stable slope across 2% and 4% rules out a small-area floor artifact. It does NOT neutralize the
+  collider, since T = 4% is still conditioning on faced; we do not claim it does.
 
 ## Hypotheses
 
@@ -69,26 +76,39 @@ Two consequences, fixed here:
   is channels with ≥5 faced videos, stated rather than silently dropped.
 - **Headline number:** % change in views per doubling of face area = `100·(2^slope − 1)`, with a
   whole-channel bootstrap 95% interval (10,000 resamples, fixed seed = 0, synthetic cluster ids so a
-  channel drawn twice stays two clusters). Computed on the holdout once; the exploration-set value is
-  the confirming companion.
+  channel drawn twice stays two clusters). The channel demeaning is re-done inside every resample
+  (each drawn channel demeaned by its own resampled mean); demeaning once and bootstrapping demeaned
+  rows would understate the interval. We report the within-channel face-area SD distribution and flag
+  any single channel whose leverage dominates. Computed on the holdout once; the exploration-set value
+  is the confirming companion. Before the holdout read, we check the exploration-set interval
+  half-width against the ±10% bar and record up front if the study is underpowered to separate trivial
+  from inconclusive.
 - **Confounder handling:** channel fixed effects absorb channel size, niche, audience, and whatever
-  is stable about a channel's packaging; the `ln(age)` term removes the single-clock artifact. We do
-  not control click-through rate (mediator) or shelf placement (collider). Other packaging choices
-  that may travel with face size, and that we do not observe, are a stated, unremovable residual
-  confounder: we cannot separate them from size, so we cannot rule them out.
+  is stable about a channel's packaging; the `ln(age)` term removes the single-clock artifact and,
+  because age relabels publish date under the single clock, also absorbs much of publish-era
+  confounding (so the publish-year fork is corroboration, not an independent check). We do not control
+  click-through rate (mediator) or shelf placement (collider). Other packaging choices that may travel
+  with face size, and that we do not observe, are a stated, unremovable residual confounder: we cannot
+  separate them from size, so we cannot rule them out.
 
 ## Analyses fixed in advance
 
-These four are fixed before the holdout is touched. Each can change or veto the headline, and each
-appears in "what has to be true to publish":
+The headline is the **all-faced** log-area slope, unconditional: it stays the headline regardless of
+how the single-face check lands. These are fixed before the holdout is touched; each can change or
+veto the headline, and each appears in "what has to be true to publish":
 
-1. **The log-area slope:** `ln(views) ~ ln(area%) + ln(age)`, channel FE, faced videos.
-2. **Single-face slope, co-primary beside (1).** Face area correlates ~−0.09 within-channel with
-   count, so the all-faced slope is partly a count slope. Repeat (1) on exactly-one-face videos; if
-   the two diverge, the single-face number is the cleaner dose-response and leads.
-3. **Floor-sensitivity fork at T = 4%** (Sample conditioning above).
-4. **Monotonicity veto:** the quartile-bin shape overrides the single slope if it contradicts the
+1. **The log-area slope (headline):** `ln(views) ~ ln(area%) + ln(age)`, channel FE, faced videos.
+2. **Floor-sensitivity fork at T = 4%** (Sample conditioning above).
+3. **Monotonicity veto:** the quartile-bin shape overrides the single slope if it contradicts the
    sign OR has an interior turning point.
+
+**Single-face slope: a confirmatory check, not co-primary.** Face area correlates ~−0.09
+within-channel with count (~0.9% of shared variance), and the prior study found no view effect of
+face count, so count contamination of the headline is negligible by construction; the single-face
+restriction confirms it. We require the single-face slope to agree in sign and rough size with the
+headline. If it does not, we report both and lead with the smaller-magnitude (conservative) one, a
+rule fixed here rather than chosen after seeing the pair. The single-face number does not replace the
+headline.
 
 Everything else is descriptive: FDR-corrected at q = 0.10 within its family, cannot veto the
 headline, logged in the lab-wide run registry.
@@ -136,14 +156,22 @@ That carries over. The new, not-yet-run part is the size gate: because the predi
 two further checks compare detector box area to the human size mark on the same faces:
 
 1. **Scale-dependent error (the dose-killer).** Regress `log(box_area) − log(human_area)` on
-   `log(human_area)`. A constant multiplicative bias is harmless (intercept only); a size-dependent
-   one stretches the `log(area)` axis and bends the slope even if uncorrelated with views. Pass: the
-   error-vs-true-size slope is within a pre-committed bound, not merely "not significant" (≈550
-   labeled faces can pass an underpowered test with a real bias present).
-2. **Views-correlated error.** No trend in box-area error across the views range; no single style's
-   error piling up at one end. State the per-style cell sizes; if the illustrated/cartoon cell is
-   thin, fall back to photographic-only rather than lean on a low-power pass.
-3. **On any failure:** narrow to where the area estimate is even (e.g. photographic only) or report
+   `log(human_area)`, slope `b`. A constant multiplicative bias is harmless (intercept only); a
+   size-dependent `b` stretches the `log(area)` axis and bends the slope even if uncorrelated with
+   views. **Pre-committed bound: `|b| ≤ 0.05`** (a size-dependent error `b` distorts the dose
+   coefficient by ~`1/(1+b)`, so ±0.05 caps the distortion near ±5%, under the ±10% practical bar).
+   The gate is on the point estimate of `b`, not significance (≈550 labeled faces can pass an
+   underpowered significance test with a real bias present); we report `b`'s interval for transparency
+   but do not gate on it.
+2. **Non-constant error spread.** Whether the spread (not just mean) of `log(box_area) −
+   log(human_area)` grows with `log(human_area)`; rising spread attenuates the slope even with zero
+   mean bias.
+3. **Detection-rate vs size.** Recall against true size on the labeled set (Study 001's 0.994 was
+   presence recall, not size-stratified); a size-dependent miss rate selects on the predictor.
+4. **Views-correlated error.** No trend in box-area error across the views range; no single style's
+   error piling up at one end. State the per-style cell sizes; if the illustrated/cartoon cell holds
+   fewer than 30 labeled faces, fall back to photographic-only rather than lean on a low-power pass.
+5. **On any failure:** narrow to where the area estimate is even (e.g. photographic only) or report
    inconclusive, before any outcome number.
 
 ## Statistical stance
@@ -162,7 +190,8 @@ size, nor to no-face channels.
 - [ ] Holdout replicates the exploration-set slope (sign + rough size).
 - [ ] Bin curve is monotone and consistent with the slope sign (veto did not fire).
 - [ ] Floor-sensitivity: slope stable between T = 2% and T = 4%.
-- [ ] Single-face co-primary slope reported beside the all-faced slope; divergence ⇒ lead with single-face.
+- [ ] Single-face confirmatory slope agrees in sign + rough size with the all-faced headline; divergence ⇒ report both, lead with the conservative (smaller-magnitude) one.
+- [ ] Deletion/private rate by face-size quartile reported where observable, else flagged as unfixable survivorship limitation.
 - [ ] Length covariate on/off agree; short vs. long reported separately.
 - [ ] Naive (raw VPD) and age-controlled `log(views)` reported side by side.
 - [ ] Subgroup direction holds in a majority of niche/size tiers; a flip is reported, not suppressed.
@@ -170,12 +199,14 @@ size, nor to no-face channels.
 ## What has to be true to publish
 
 The slope is publishable as a positive ("bigger faces help") finding only if the whole confirmatory
-bundle holds: the holdout slope meets the decision rule; the single-face co-primary slope agrees (if
-it diverges, single-face leads); the T = 4% fork does not overturn it; the monotonicity veto did not
+bundle holds: the all-faced holdout slope meets the decision rule; the single-face confirmatory slope
+agrees in sign and rough size; the T = 4% fork does not overturn it; the monotonicity veto did not
 fire; it holds under at least two alternative specifications and within major subgroups; and the
 detector gate passed. A slope that flips, sits under the ±10% bar, or comes back inconclusive is
 reported as exactly that, including the genuinely interesting "we expected null and got
-null/negative," which is itself a publishable correction to "make the face big."
+null/negative," which is itself a publishable correction to "make the face big." A reported null and a
+reported inconclusive are kept rigidly distinct: a private prior of "size won't help" is never allowed
+to round an underpowered inconclusive up to a satisfying null.
 
 ---
 
@@ -184,4 +215,29 @@ null/negative," which is itself a publishable correction to "make the face big."
 > A pre-registration is a plan, not a prison. Every change after the tag is logged here with date and
 > reason. An empty section means none.
 
-_(none yet. This section is empty until the spec is tagged and the holdout is touched.)_
+**2026-06-15. Plan clarifications from a pre-holdout statistical review (no outcome data touched).**
+A statistical review after the `002-v0-preregistration` tag surfaced clarifications and added
+pre-commitments; all are locked here before the one-shot holdout read, so none is a post-hoc spec
+search. No headline definition was changed in a way that selects a more favorable number; the only
+direction of change is to tighten and disclose.
+
+1. **Selection reframed as a collider.** The faced-only conditioning is now described as conditioning
+   on a common effect of the face decision and unobserved quality. The defense is the prior study's
+   ~6% selection edge bounding the leak as small, NOT the T = 4% fork. The fork is re-scoped to
+   guarding the small-area floor artifact, which is all it can do.
+2. **Detector size-gate bound pre-committed:** `|b| ≤ 0.05` on the error-vs-true-size slope, derived
+   from the ±10% practical bar via `1/(1+b)`, gated on the point estimate. Added non-constant-spread
+   and detection-rate-vs-size checks and a numeric (≥30) cartoon-cell fallback trigger.
+3. **Bootstrap procedure specified:** channel demeaning is re-done inside every resample; added a
+   per-channel leverage diagnostic.
+4. **Power go/no-go:** exploration-set interval half-width is checked against the ±10% bar and the
+   underpowered case is declared up front, before the holdout read.
+5. **Single-face demoted from co-primary to confirmatory check.** The all-faced slope is the
+   unconditional headline. The `~−0.09` area↔count correlation is ~0.9% shared variance and the prior
+   study found count has no view effect, so contamination is negligible by construction. The
+   divergence rule now leads with the conservative slope, fixed in advance rather than chosen after
+   seeing the pair.
+6. **Size-axis survivorship** added as a stated, unfixable limitation (deletion rate by size quartile
+   reported where observable).
+7. **`ln(age)` doubles as the publish-era axis** under the single clock, so the publish-year fork is
+   labeled corroboration rather than an independent check.
