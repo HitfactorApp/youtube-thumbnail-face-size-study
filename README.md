@@ -1,5 +1,9 @@
 # Thumbnail Face *Size* vs. Views
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24758155.svg)](https://doi.org/10.5281/zenodo.24758155)
+
+**Published study:** [https://hitfactorapp.com/labs/2026-thumbnails-with-larger-faces/](https://hitfactorapp.com/labs/2026-thumbnails-with-larger-faces/)
+
 **Question:** Among videos that already have a face, does a *bigger* face (as % of the thumbnail
 frame) relate to more views, within a channel?
 
